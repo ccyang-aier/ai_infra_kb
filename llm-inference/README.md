@@ -12,5 +12,6 @@
 
 ## 教程与调研
 
+- [大 EP 推理教程：DeepSeek-V4.1-Flash-1214 在昇腾 910C 上的并行部署](large-ep/README.md)：从显存预算和 TP、EP 算起，推导 Atlas 800I A3 的 DP4 × TP4 与 EP16，追踪 vLLM 的进程分组、内外部调度、多端口通信和昇腾 MC² 执行路径，附模拟实验与单机启动脚本。
 - [从 CUDA 上下文到 GPU 资源池：理解 GPU 切分、共享与池化](gpu-partitioning-and-pooling/README.md)：完整中文教程，循序讲解 CUDA Context / Stream、MPS / MIG、HAMi 实现、Kubernetes 调度与四类池化方式，附手绘示意图、教学示例及参考资料。
 - [GPU 切分、共享与池化：资料调研与教程框架](gpu-partitioning-and-pooling/research-outline.md)：GPU / CUDA 基础、MPS / MIG / vGPU、HAMi 软件共享、Kubernetes DRA、远程 GPU 与 LLM 服务池化；资料检索截止 2026-11-18。
