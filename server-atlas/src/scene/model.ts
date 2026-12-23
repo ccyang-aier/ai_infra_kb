@@ -1,4 +1,5 @@
 import type { Machine } from '../catalog'
+import { hardware } from './hardware'
 import { assembly, TOP, X, Z, type Point } from './assembly'
 
 const silver = '#babec6',
@@ -18,6 +19,8 @@ const back: Point = [0, Math.PI, 0]
 export function buildServer(m: Machine) {
   const kit = assembly(m.brand, m.cpu)
   const { box, cyl, face, wire, screw, add, layer } = kit
+  const detail = hardware(kit)
+  const dell = m.id === 'r760'
   const ai = !!m.gpu,
     dgx = m.id === 'dgx'
   const y = ai ? 1.65 : 0
@@ -117,54 +120,51 @@ export function buildServer(m: Machine) {
     box(black, x, h, 6.972, w - 0.032, row * 0.89, 0.088, 'metal', true)
     box(edge, x - 0.035, h, 7.01, w - 0.32, row * 0.77, 0.08, 'metal', true)
     box(dark, x - 0.032, h, 7.049, w - 0.4, row * 0.68, 0.045, 'dark', true)
-    face('vent', x - 0.04, h, 7.074, w - 0.46, row * 0.595)
+    detail.carrier(x, h, w, row)
     box('#33353a', x - w * 0.45, h, 7.054, 0.15, row * 0.86, 0.139, 'metal', true)
     box('#2e3036', x + w * 0.433, h, 7.05, 0.244, row * 0.9, 0.16, 'satin', true)
     box(dark, x + w * 0.435, h, 7.136, 0.113, row * 0.705, 0.016, 'metal', true)
     box(i % 3 === 2 ? '#12afc7' : accent, x + w * 0.434, h + 0.058, 7.148, 0.059, 0.103, 0.013, 'lit')
     box(steel, x + w * 0.434, h - 0.068, 7.149, 0.039, 0.055, 0.013)
-    face('drive', x, h + row * 0.465, 6.365, Math.min(w * 0.59, 1.18), 0.38, TOP, '#dedede')
+
     for (const s of sides) {
       box('#757578', x, h + row * 0.455 * s, 7.015, w - 0.061, 0.016, 0.04, 'metal')
       box('#16171b', x, h + row * 0.325 * s, 7.089, w - 0.326, 0.056, 0.048, 'metal')
     }
     if (row > 0.5) {
       box('#0f1011', x + w * 0.434, h - 0.226, 7.153, 0.096, 0.081, 0.025, 'satin', true)
-      face('drive', x - w * 0.245, h + 0.029, 7.095, 0.468, 0.185)
-      box(black, x - w * 0.245, h + 0.03, 7.079, 0.485, 0.181, 0.024)
+      face('drive', x - w * 0.245, h + 0.029, 7.13, 0.468, 0.185)
+      box(black, x - w * 0.245, h + 0.03, 7.116, 0.485, 0.181, 0.024)
     }
+    kit.finishModule()
   }
   layer('disk', [0, 0.48, 2.45], [-2.78, 0.72, 7.14])
 
   function fan(x: number, h: number, z: number, size: number) {
     const d = size * 0.8
     const f = z + d / 2
+    detail.blower(x, h, f, size)
     box('#25272d', x, h, z, size, size, d, 'dark', true)
     box('#303136', x, h, f - 0.025, size * 0.96, size * 0.96, 0.099, 'metal', true)
     cyl(dark, x, h, f + 0.022, size * 0.452, 0.051, X, 'dark')
     for (let i = 0; i < 9; i++) {
       const a = (i * Math.PI * 2) / 9
-      box(
-        '#202227',
-        x + Math.cos(a) * size * 0.27,
-        h + Math.sin(a) * size * 0.27,
-        f + 0.052,
-        size * 0.33,
-        size * 0.13,
-        0.053,
-        'satin',
-        true,
-        [0, 0.27, a + 0.53],
-      )
+      add('blade', 'satin', '#424950', [x, h, f + 0.052], [size, size, size], [0, 0, a])
     }
     for (const r of [0.19, 0.295, 0.39, 0.45]) {
-      add('hoop', 'metal', '#3f4248', [x, h, f + 0.095], [r * size, r * size, 0.4])
+      add('hoop', 'metal', '#656971', [x, h, f + 0.095], [r * size, r * size, 0.4])
     }
     for (const a of [0, Math.PI * 0.333, Math.PI * 0.667]) {
-      box('#313236', x, h, f + 0.106, size * 0.89, 0.021, 0.022, 'metal', false, [0, 0, a])
+      box('#535862', x, h, f + 0.106, size * 0.89, 0.021, 0.022, 'metal', false, [0, 0, a])
     }
     cyl(black, x, h, f + 0.123, size * 0.155, 0.074, X, 'dark')
-    cyl('#191b1d', x, h, f + 0.169, size * 0.125, 0.016, X, 'dark')
+    cyl('#393c44', x, h, f + 0.169, size * 0.135, 0.016, X, 'satin')
+    cyl('#21252c', x, h, f + 0.181, size * 0.118, 0.012, X, 'dark')
+    for (const s of sides) {
+      box(black, x + s * size * 0.394, h + size * 0.495, z, size * 0.14, 0.045, d * 0.68, 'satin', true)
+      for (let i = -2; i <= 2; i++)
+        box(edge, x + s * size * 0.394, h + size * 0.511, z + i * d * 0.125, size * 0.12, 0.028, 0.022)
+    }
     for (const sx of sides)
       for (const sy of sides) {
         const px = x + sx * size * 0.401,
@@ -176,20 +176,33 @@ export function buildServer(m: Machine) {
     box('#14161b', x, h + size * 0.518, z, size * 0.5, 0.026, d * 0.93)
     box(tab, x, h + size * 0.549, z + d * 0.26, size * 0.252, 0.081, d * 0.68, 'satin', true)
     box(tab, x, h + size * 0.483, f + 0.08, size * 0.249, 0.17, 0.083, 'satin', true)
-    for (let j = 0; j < 3; j++) box(tab, x, h + size * 0.578, f - 0.05 - j * 0.049, size * 0.2, 0.023, 0.018)
+    for (let j = 0; j < 3; j++)
+      box(tab, x, h + size * 0.549 + 0.045, f - 0.05 - j * 0.055, size * 0.2, 0.023, 0.018)
     box(steel, x, h + size * 0.49, z - d * 0.448, size * 0.96, 0.062, 0.143, 'metal')
     screw(x - size * 0.34, h + size * 0.517, z - d * 0.448, 0.043)
   }
-  const perRow = ai ? m.fans / 2 : m.fans
+  const perRow = dgx ? 4 : ai ? m.fans / 2 : m.fans
   const fanStep = (ai ? 8.95 : 9.28) / perRow
   for (let i = 0; i < m.fans; i++) {
     const x = ((i % perRow) - (perRow - 1) / 2) * fanStep
-    fan(x, ai ? 2.67 + Math.floor(i / perRow) * 2 : 1.108, ai ? 6.02 : 3.403, fanStep - 0.065)
+    const rowIndex = Math.floor(i / perRow)
+    if (dgx) {
+      const h = 2.286 + rowIndex * 1.35
+      box('#2e323a', x, h, 6.22, fanStep - 0.032, 1.322, 0.97, 'satin', true)
+      fan(x, h, 6.36, 1.18)
+      for (const s of sides) {
+        const cx = x + s * 0.849
+        box(black, cx, h, 6.744, 0.424, 1.228, 0.152, 'dark', true)
+        for (let j = -4; j <= 4; j++) box(edge, cx, h + j * 0.105, 6.833, 0.326, 0.038, 0.043, 'metal')
+      }
+      box(tab, x + 0.85, h + 0.263, 6.878, 0.185, 0.39, 0.059, 'satin', true)
+    } else fan(x, ai ? 2.67 + rowIndex * 2 : 1.108, ai ? 6.02 : 3.403, fanStep - 0.065)
+    kit.finishModule()
   }
   layer(
     'fan',
     [0, ai ? 1.3 : 2.48, ai ? 2.15 : 0.89],
-    [(-fanStep * (perRow - 1)) / 2, ai ? 4.67 : 1.154, ai ? 6.94 : 4.163],
+    [(fanStep * (perRow - 1)) / 2, dgx ? 3.636 : ai ? 4.67 : 1.154, ai ? 6.94 : 4.163],
   )
 
   // Socket area and passives. Separate movable DIMMs from the soldered slots.
@@ -202,24 +215,44 @@ export function buildServer(m: Machine) {
     box(graphite, x, y + 0.318, 0.14, 2.13, 0.1, 2.83, 'dark')
     box(silver, x, y + 0.38, 0.14, 2.04, 0.07, 2.74, 'metal')
     box(dark, x, y + 0.434, 0.14, 1.95, 0.07, 2.61)
-    box(gold, x, y + 0.479, 0.14, 1.54, 0.038, 1.95, 'gold')
+    box(dark, x, y + 0.479, 0.14, 1.54, 0.038, 1.95)
+    detail.socket(x, y)
     for (const sign of sides) {
       for (let i = 0; i < m.dimms / 4; i++) {
         const px = x + sign * (1.132 + i * (0.995 / (m.dimms / 4)))
         ramX.push(px)
         box(i % 2 ? graphite : '#c4bda9', px, y + 0.395, 0.22, 0.101, 0.211, 3.75)
-        for (const s of sides)
+        box(dark, px, y + 0.503, 0.22, 0.052, 0.014, 3.58)
+        for (const s of sides) {
           box(i % 2 ? '#383941' : '#d1cbbd', px, y + 0.514, 0.22 + s * 1.843, 0.109, 0.241, 0.142)
+          box(i % 2 ? edge : '#ddd8cb', px, y + 0.655, 0.22 + s * 1.845, 0.1, 0.077, 0.146, 'satin', false, [
+            s * 0.32,
+            0,
+            0,
+          ])
+          box(dark, px, y + 0.683, 0.22 + s * 1.807, 0.048, 0.012, 0.043)
+        }
       }
     }
     for (let j = 0; j < 15; j++) {
       const cx = x + (j - 7) * 0.267
       for (const z of [-1.94, 2.31]) {
         box('#293439', cx, y + 0.394, z, 0.201, 0.19, 0.197, 'satin', true)
+        box('#575960', cx, y + 0.493, z, 0.176, 0.012, 0.174, 'satin')
+        for (const s of sides) box(steel, cx + s * 0.097, y + 0.345, z, 0.034, 0.087, 0.149, 'metal')
         cyl('#767982', cx, y + 0.47, z - 0.205, 0.074, 0.35)
         cyl('#d4d4d8', cx, y + 0.65, z - 0.205, 0.071, 0.016)
         box('#254592', cx, y + 0.664, z - 0.206, 0.087, 0.015, 0.038)
       }
+    }
+  }
+  // Low profile surface-mount passives and solder pads between the risers and VRMs.
+  for (const z of [-2.265, 2.495, -2.824]) {
+    for (let col = -29; col <= 29; col++) {
+      const x = col * 0.147
+      if (Math.abs(x) > 3.27 && z !== -2.824) continue
+      box('#ba9767', x, y + 0.321, z, 0.089, 0.049, 0.061, 'satin')
+      for (const t of sides) box(silver, x + t * 0.048, y + 0.323, z, 0.023, 0.053, 0.068, 'metal')
     }
   }
   for (let i = 0; i < 62; i++) {
@@ -235,43 +268,51 @@ export function buildServer(m: Machine) {
     box(green, x, y + 0.537, 0.14, 1.78, 0.07, 2.29, 'satin')
     box(gold, x, y + 0.57, 0.14, 1.66, 0.057, 2.22, 'gold', true)
     box(silver, x, y + 0.634, 0.14, 1.53, 0.141, 2.08, 'metal', true)
+    detail.packageEdge(x, y)
     face('chip', x, y + 0.711, 0.14, 1.1, 0.56, TOP, '#454856')
+    kit.finishModule()
   }
   layer('cpu', [0, ai ? 2.37 : 3.21, 0], [-2.22, y + 0.711, 0.14])
 
   for (const x of processors) {
+    detail.cooler(x, y)
     box(copper, x, y + 0.723, 0.14, 1.855, 0.081, 2.54, 'gold', true)
     box(silver, x, y + 0.8, 0.14, 1.98, 0.107, 2.79, 'metal', true)
-    for (let i = 0; i < 45; i++) {
-      const px = x + (i - 22) * 0.041
-      const d = i < 6 || i > 38 ? 2.25 : i < 13 || i > 31 ? 2.49 : 2.77
-      box('#303239', px, y + 1.357, 0.14, 0.016, 1.022, d, 'metal')
-      box('#b9bbc3', px, y + 1.866, 0.14, 0.017, 0.022, d, 'metal')
-      box('#bdbec2', px, y + 1.35, 0.14 + d * 0.5, 0.012, 1.04, 0.009, 'satin')
+    for (let i = 0; i < 33; i++) {
+      const px = x + (i - 16) * 0.056
+      const d = i < 5 || i > 27 ? 2.25 : i < 10 || i > 22 ? 2.49 : 2.77
+      box('#464955', px, y + 1.357, 0.14, 0.024, 1.022, d, 'metal')
+      box('#b9bbc3', px, y + 1.866, 0.14, 0.026, 0.022, d, 'metal')
+      box('#bdbec2', px, y + 1.35, 0.14 + d * 0.5, 0.018, 1.04, 0.009, 'satin')
     }
     for (const z of [-0.74, 0.99]) {
-      box('#a3a5a9', x, y + 1.872, z, 1.859, 0.019, 0.049, 'metal')
+      box(silver, x, y + 1.884, z, 1.859, 0.026, 0.074, 'metal')
+      for (const sx of sides) {
+        cyl(steel, x + sx * 0.78, y + 1.898, z, 0.069, 0.023)
+        screw(x + sx * 0.78, y + 1.908, z, 0.044)
+      }
     }
     for (const sx of sides)
       for (const sz of sides) {
         const ax = x + sx * 0.915,
           az = 0.14 + sz * 1.294
         cyl(copper, ax, y + 0.809, az, 0.079, 0.46)
-        cyl('#452e20', ax, y + 1.046, az, 0.052, 0.024)
+
         cyl(gold, ax, y + 0.911, az, 0.094, 0.052)
       }
+    kit.finishModule()
   }
   layer('sink', [0, ai ? 3.61 : 5.61, -0.08], [-2.22, y + 1.88, 0.66])
   ramX.forEach((x, idx) => {
-    box('#1f4533', x, y + 0.864, 0.22, 0.042, 1.047, 3.52, 'satin')
     box(idx % 2 ? '#d4d0bc' : '#a19265', x, y + 1.397, 0.22, 0.045, 0.024, 3.522, 'metal')
-    box(gold, x, y + 0.428, 0.22, 0.052, 0.145, 3.31, 'gold')
+    detail.memory(x, y, idx)
     for (const sign of sides) box('#d0b361', x, y + 0.998, 0.22 + sign * 1.76, 0.046, 0.785, 0.023, 'metal')
     for (let i = 0; i < 9; i++) {
       const z = 0.22 + (i - 4) * 0.382
       box('#161a1b', x, y + 0.973, z, 0.089, 0.62, 0.306)
     }
-    if (idx % 4 === 0) box('#d8d9ce', x + 0.046, y + 0.973, 0.54, 0.009, 0.41, 1.23)
+
+    kit.finishModule()
   })
   layer('ram', [0, ai ? 2.78 : 3.96, 0.38], [-3.79, y + 1.417, 0.98])
 
@@ -279,7 +320,7 @@ export function buildServer(m: Machine) {
   const count = ai ? 6 : 2,
     spacing = ai ? 1.58 : 1.765
   for (let i = 0; i < count; i++) {
-    const x = ai ? (i - 2.5) * spacing : 2.061 + i * spacing
+    const x = ai ? (i - 2.5) * spacing : dell ? (i === 0 ? -3.875 : 3.875) : 2.061 + i * spacing
     const h = ai ? 0.85 : 1.033,
       w = spacing - 0.056,
       z = -4.74
@@ -290,17 +331,49 @@ export function buildServer(m: Machine) {
     box(dark, x + w * 0.18, h - 0.15, z + 2.132, w * 0.348, 0.49, 0.046)
     box('#ff7406', x + w * 0.355, h + 0.46, z + 2.093, 0.179, 0.246, 0.21, 'satin', true)
     box(silver, x, h + 0.675, z, w - 0.03, 0.045, 3.681, 'metal')
+    for (const s of sides) {
+      box(steel, x + s * w * 0.436, h + 0.701, z, 0.034, 0.014, 3.54, 'metal')
+      for (let j = 0; j < 6; j++) {
+        const pz = z - 1.46 + j * 0.159
+        box(edge, x + s * w * 0.185, h + 0.701, pz, w * 0.28, 0.013, 0.072)
+        box(silver, x + s * w * 0.185, h + 0.717, pz - 0.021, w * 0.28, 0.03, 0.04, 'metal')
+      }
+    }
     face('sticker', x - 0.117, h + 0.702, z + 1.017, w * 0.72, 0.664, TOP)
     for (const s of sides) screw(x + s * w * 0.405, h + 0.707, z - 1.27)
     box(black, x, h, -6.738, w - 0.026, 1.244, 0.19, 'metal', true)
-    face('vent', x, h, -6.837, w - 0.12, 1.1, back)
-    box(dark, x - 0.18, h, -6.882, 0.696, 0.54, 0.17, 'dark', true)
+    detail.mesh(x, h, -6.866, w - 0.12, 1.1, true)
+    for (const s of sides) {
+      box(steel, x + s * w * 0.433, h, -6.98, 0.056, 0.89, 0.262, 'metal', true)
+      cyl(steel, x + s * w * 0.433, h, -7.109, 0.039, 0.87, undefined, 'metal')
+    }
+    for (let j = 0; j < 5; j++) box('#8c5022', x + 0.518, h + 0.321 + j * 0.043, -6.997, 0.128, 0.012, 0.028)
+    cyl(steel, x, h - 0.431, -7.109, 0.04, w * 0.868, Z)
+    box(black, x, h - 0.431, -7.109, w * 0.566, 0.113, 0.108, 'satin', true)
+    box('#343942', x - 0.18, h, -6.882, 0.696, 0.54, 0.17, 'satin', true)
+    box(dark, x - 0.18, h, -6.966, 0.587, 0.436, 0.034, 'dark', true)
+    for (const pin of [-1, 0, 1]) {
+      box(silver, x - 0.18 + pin * 0.157, h + (pin === 0 ? 0.086 : -0.067), -6.999, 0.037, 0.096, 0.057, 'metal')
+    }
+    for (const s of sides) {
+      box(steel, x + 0.013, h + s * 0.543, -6.86, w - 0.123, 0.045, 0.036, 'metal')
+      cyl(steel, x + 0.5, h + s * 0.21, -6.871, 0.046, 0.061, X)
+    }
     box('#f58113', x + 0.515, h + 0.406, -6.878, 0.179, 0.247, 0.222, 'satin', true)
     box(accent, x + 0.514, h - 0.35, -6.857, 0.043, 0.086, 0.016, 'lit')
+    kit.finishModule()
   }
-  layer('psu', [ai ? 1.63 : 1.31, ai ? 0.13 : 2, -2.25], [ai ? 3.9 : 2.37, ai ? 1.55 : 1.752, -5.24])
+  layer(
+    'psu',
+    [ai ? 1.63 : dell ? 0 : 1.31, ai ? 0.13 : 2, dell ? -3.4 : -2.25],
+    [ai ? 3.9 : dell ? 3.875 : 2.37, ai ? 1.55 : 1.752, -5.24],
+  )
 
-  const slots = ai ? [-4.35, -3.16, -1.97, -0.78, 1.62, 2.8, 3.99] : [-4.12, -2.78, -1.51]
+  const slots = ai
+    ? [-4.35, -3.16, -1.97, -0.78, 1.62, 2.8, 3.99]
+    : dell
+      ? [-2.503, -1.309, 1.927]
+      : [-4.12, -2.78, -1.51]
   for (const [i, x] of slots.entries()) {
     box('#16171c', x, y + 0.434, -4.49, 0.214, 0.263, 3.301)
     box('#12392c', x, y + 1.004, -4.686, 0.068, 1.094, 3.647, 'satin')
@@ -310,16 +383,30 @@ export function buildServer(m: Machine) {
     box(i === 1 ? '#5b6367' : silver, x + 0.25, y + 1.587, -4.896, 0.678, 0.071, 3.395, 'metal')
     box(steel, x + 0.557, y + 1.455, -4.896, 0.052, 0.276, 3.39, 'metal')
     for (let j = 0; j < 9; j++) box(edge, x + 0.227, y + 1.627, -6.15 + j * 0.307, 0.31, 0.014, 0.061, 'metal')
+    face('pcie', x + 0.209, y + 1.643, -3.423, 0.394, 0.218, TOP, '#343740')
+    box('#24282e', x + 0.544, y + 1.629, -5.967, 0.17, 0.041, 0.676, 'satin', true)
+    box(tab, x + 0.553, y + 1.668, -5.958, 0.136, 0.06, 0.398, 'satin', true)
+    for (let j = 0; j < 18; j++) box(gold, x + 0.043, y + 0.592, -6.1 + j * 0.155, 0.022, 0.11, 0.071, 'gold')
     for (const z of [-6.36, -3.49]) screw(x + 0.408, y + 1.629, z, 0.043)
     box('#8b8e93', x + 0.165, y + 1.015, -6.742, 1.06, 1.423, 0.142, 'metal')
-    for (const k of [-1, 0, 1]) face('vent', x + 0.165, y + 1.015 + k * 0.401, -6.82, 0.9, 0.306, back)
+    for (const k of [-1, 0, 1]) {
+      const cy = y + 1.015 + k * 0.401
+      box(graphite, x + 0.165, cy, -6.82, 0.98, 0.364, 0.035, 'metal')
+      detail.mesh(x + 0.112, cy, -6.866, 0.77, 0.3, true)
+      cyl(silver, x + 0.558, cy, -6.845, 0.062, 0.027, X)
+      box(graphite, x + 0.558, cy, -6.862, 0.082, 0.023, 0.013)
+    }
+    kit.finishModule()
   }
-  layer('pcie', [-1.64, 3.186, -1.43], [-2.55, y + 1.648, -4.88])
+  layer('pcie', [dell ? 0 : -1.64, 3.186, -1.43], [slots[1] + 0.241, y + 1.648, -4.88])
 
   box(green, 0.41, y + 0.652, -4.836, 1.498, 0.142, 3.445)
   face('board', 0.41, y + 0.728, -4.836, 1.498, 3.445, TOP)
   for (let i = 0; i < 19; i++) box(steel, -0.051 + i * 0.054, y + 0.956, -4.638, 0.027, 0.456, 1.526, 'metal')
   box(steel, 0.411, y + 0.921, -6.741, 1.46, 1.377, 0.131, 'metal')
+  for (const s of sides) {
+    for (const cx of [-0.18, 1.005]) cyl(steel, cx, y + 0.918 + s * 0.547, -6.819, 0.058, 0.038, X)
+  }
   for (const x of [0.062, 0.766]) {
     box(silver, x, y + 1.019, -6.28, 0.627, 0.552, 1.276, 'metal', true)
     box(dark, x, y + 1.023, -6.934, 0.497, 0.419, 0.076)
@@ -357,6 +444,14 @@ export function buildServer(m: Machine) {
     for (const z of [1.8, -1.52]) box(black, s * 4.744, y + 0.919, z, 0.21, 0.615, 0.165, 'satin', true)
     box(graphite, s * 3.637, y + 0.456, -2.573, 0.746, 0.31, 0.329)
     box(black, s * 4.255, y + 0.42, 2.577, 0.774, 0.388, 0.306)
+    for (let i = 0; i < 8; i++) {
+      box(edge, s * (3.33 + i * 0.087), y + 0.608, -2.582, 0.041, 0.046, 0.276)
+      box(steel, s * (3.97 + i * 0.081), y + 0.615, 2.603, 0.031, 0.031, 0.14)
+    }
+    for (const z of [1.8, -1.52]) {
+      box(steel, s * 4.741, y + 1.242, z, 0.212, 0.035, 0.149, 'metal')
+      screw(s * 4.741, y + 1.262, z, 0.047)
+    }
     for (let j = 0; j < 3; j++) {
       wire('#222328', 0.059, [
         [s * (4.194 + j * 0.126), 0.64, 5.814],
@@ -389,6 +484,16 @@ export function buildServer(m: Machine) {
       box(gold, x, 4.127, z, 1.864, 0.067, 1.895, 'gold', true)
       box('#24232b', x, 4.165, z, 1.755, 0.042, 1.747, 'satin')
       box('#bbbec8', x, 4.206, z, 0.884, 0.07, 1.326, 'metal', true)
+      face('sxm', x, 4.243, z, 0.636, 0.323, TOP, '#4d5360')
+      for (const s of sides)
+        for (const t of sides) {
+          screw(x + s * 0.881, 4.292, z + t * 1.77, 0.052)
+          for (let j = 0; j < 7; j++) {
+            const pz = z + t * (0.22 + j * 0.112)
+            box('#947850', x + s * 0.969, 4.122, pz, 0.074, 0.047, 0.064)
+            box(steel, x + s * 0.969, 4.143, pz, 0.081, 0.021, 0.027, 'metal')
+          }
+        }
       for (const s of sides) {
         for (let j = 0; j < 3; j++) {
           box('#686879', x + s * 0.654, 4.198, z + (j - 1) * 0.481, 0.304, 0.067, 0.43, 'metal')
@@ -400,6 +505,7 @@ export function buildServer(m: Machine) {
         }
         for (const t of sides) cyl(gold, x + s * 0.881, 4.18, z + t * 1.77, 0.079, 0.215)
       }
+      kit.finishModule()
     }
     layer('gpu', [0, 8.21, -1.4], [-1.133, 4.22, 2.184])
     for (const { x, z } of modules) {
@@ -409,9 +515,14 @@ export function buildServer(m: Machine) {
         box('#cacbcf', x + i * 0.055, 5.625, z, 0.024, 0.023, 3.29, 'metal')
         box('#c9c9d4', x + i * 0.055, 4.914, z + 1.644, 0.017, 1.432, 0.015, 'metal')
       }
+      for (const end of sides) {
+        box(steel, x, 5.646, z + end * 1.352, 1.868, 0.035, 0.091, 'metal')
+        for (const sign of sides) screw(x + sign * 0.792, 5.673, z + end * 1.352, 0.049)
+      }
       box(graphite, x, 5.645, z, 1.898, 0.075, 0.866, 'metal', true)
       box(dgx ? '#a2e338' : '#e0b563', x - 0.798, 5.685, z, 0.091, 0.01, 0.721, 'lit')
       face('brand', x + 0.015, 5.686, z, 1.46, 0.589, TOP)
+      kit.finishModule()
     }
     layer('gpuSink', [0, 10.68, -1.96], [-1.133, 5.74, 2.184])
   }

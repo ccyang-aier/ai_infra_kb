@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
-import { ArrowLeft, ArrowUpRight, ChevronRight, Focus, Link2, Minus, Search, X } from 'lucide-react'
+import { ArrowLeft, ArrowUpRight, ChevronRight, Focus, Link2, PanelRightClose, Search, X } from 'lucide-react'
 import {
   allParts,
   lesson,
@@ -58,9 +58,9 @@ export function SidePanel({ machine, selected, select, collapse, isolate, focus,
       <aside>
         <div className="rail-heading">
           <h2>组件目录</h2>
-          <span>{String(parts.length).padStart(2, '0')}</span>
+          <span>{parts.length}</span>
           <button title="收起目录" aria-label="收起目录" onClick={collapse}>
-            <Minus />
+            <PanelRightClose />
           </button>
         </div>
         <div className="catalog" style={{ '--count': parts.length } as React.CSSProperties}>
@@ -235,7 +235,9 @@ export function Help({ machine, close }: { machine: Machine; close: () => void }
         <h2>操作指南</h2>
         <h3>从整机到组件</h3>
         <p>
-          点击机型名称切换服务器。拖动模型旋转，滚轮或双指缩放。点击「拆解整机」分离各层，再点零件、标注或目录查看讲解。用「单独查看」隐藏其他组件。
+          点击顶部工作区名称切换结构探索、互连拓扑和机型对比。点击机型名称切换服务器。通过「视角」切换透视、俯视、正面或背面。拖动模型旋转，滚轮以指针为中心缩放，按住
+          Shift
+          或右键拖动平移。触屏可双指缩放和平移。拖动底部刻度尺可调节拆解程度。点击「拆解整机」分离各层，再点零件、标注或目录查看讲解。用「单独查看」隐藏其他组件。内存、硬盘等部件可在单件特写与整组之间切换。
         </p>
         <h3>追踪数据路径</h3>
         <p>

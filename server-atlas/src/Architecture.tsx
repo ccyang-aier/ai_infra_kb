@@ -111,10 +111,10 @@ export function Topology({ machine, selected, select, route, setRoute }: Topolog
                 height={height - 2}
                 fill="#c7e6ff"
                 fillOpacity=".02"
-                stroke="#3a434c"
+                stroke="#a2b1c4"
                 strokeDasharray="5 6"
               />
-              <text x={i ? 514 : 306} y="60" fontSize="16" fill="#9dabb3" textAnchor="middle">
+              <text x={i ? 514 : 306} y="60" fontSize="16" fill="#667890" textAnchor="middle">
                 NUMA {i}
               </text>
             </g>
@@ -132,12 +132,12 @@ export function Topology({ machine, selected, select, route, setRoute }: Topolog
               </g>
             )
           })}
-          <text x="410" y="153" fill="#d5dee3" fontSize="19" textAnchor="middle">
+          <text x="410" y="153" fill="#415575" fontSize="19" textAnchor="middle">
             {linkOf(machine)}
           </text>
           {ai &&
             [273, 547].map((x) => (
-              <text key={x} x={x} y="358" fontSize="15" fill="#d5dee3" textAnchor="middle">
+              <text key={x} x={x} y="358" fontSize="15" fill="#415575" textAnchor="middle">
                 NVLink
               </text>
             ))}

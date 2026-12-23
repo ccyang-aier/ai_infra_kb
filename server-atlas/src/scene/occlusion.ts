@@ -52,8 +52,7 @@ export function occlusion(renderer: T.WebGLRenderer, camera: T.PerspectiveCamera
             ao += max(pair-.08,0.);
             v = mat2(.36236,.93204,-.93204,.36236)*v;
           }
-          float grain = fract(91.017*fract(dot(gl_FragCoord.xy,vec2(.0311,.0198))));
-          base.rgb *= (.96+.08*grain)*exp(-ao*.185);
+          base.rgb *= .28 + .72 * exp(-ao*.155);
         }
         gl_FragColor = base;
         #include <colorspace_fragment>
@@ -72,7 +71,7 @@ export function occlusion(renderer: T.WebGLRenderer, camera: T.PerspectiveCamera
     render(scene: T.Scene, preview: boolean) {
       renderer.getDrawingBufferSize(size)
       if (preview) {
-        const ratio = Math.min(1, Math.sqrt(370000 / (size.x * size.y)))
+        const ratio = Math.min(1, Math.sqrt(1600000 / (size.x * size.y)))
         draft.setSize(Math.round(size.x * ratio), Math.round(size.y * ratio))
         quad.material = fast
       } else {

@@ -9,7 +9,7 @@ function paint(w: number, h: number, draw: Painter) {
   draw(canvas.getContext('2d')!, w, h)
   const texture = new T.CanvasTexture(canvas)
   texture.colorSpace = T.SRGBColorSpace
-  texture.anisotropy = 4
+  texture.anisotropy = 8
   return texture
 }
 
@@ -19,6 +19,8 @@ function noise(seed: number) {
 }
 
 const board: Painter = (ctx, w, h) => {
+  ctx.scale(w / 1024, h / 1024)
+  w = h = 1024
   const random = noise(44)
   ctx.fillStyle = '#0b4937'
   ctx.fillRect(0, 0, w, h)
@@ -57,7 +59,7 @@ const board: Painter = (ctx, w, h) => {
 }
 
 const grille: Painter = (ctx, w, h) => {
-  ctx.fillStyle = '#45474b'
+  ctx.fillStyle = '#60656d'
   ctx.fillRect(0, 0, w, h)
   for (let row = -1; row < h / 21 + 1; row++) {
     for (let col = -1; col < w / 24 + 1; col++) {
@@ -71,34 +73,99 @@ const grille: Painter = (ctx, w, h) => {
       ctx.closePath()
       ctx.fillStyle = '#050609'
       ctx.fill()
-      ctx.strokeStyle = '#666b70'
+      ctx.strokeStyle = '#8a919e'
       ctx.lineWidth = 0.9
       ctx.stroke()
     }
   }
 }
 
-const label: Painter = (ctx, w, h) => {
-  const random = noise(123)
-  ctx.fillStyle = '#e6e7e9'
+// Contact counts and silk-screen legends illustrate the construction, not a vendor pinout.
+const socket: Painter = (ctx, w, h) => {
+  ctx.fillStyle = '#262325'
   ctx.fillRect(0, 0, w, h)
-  ctx.fillStyle = '#18191d'
-  ctx.font = 'bold 26px sans-serif'
-  ctx.fillText('AC   INPUT', 12, 36)
-  for (let i = 0; i < 95; i++) ctx.fillRect(10 + i * 2.8, 45, random() * 3, 33)
-  for (let i = 0; i < 9; i++) {
-    ctx.fillRect(10, 90 + 10 * i, random() * 125 + 138, 3)
-  }
-  ctx.fillStyle = '#f8b817'
-  ctx.beginPath()
-  ctx.moveTo(w - 65, h - 115)
-  ctx.lineTo(w - 14, h - 19)
-  ctx.lineTo(w - 116, h - 19)
-  ctx.fill()
-  ctx.fillStyle = 'black'
-  ctx.font = 'bold 58px sans-serif'
-  ctx.fillText('!', w - 75, h - 31)
+  for (let r = 0; r < 80; r++)
+    for (let c = 0; c < 64; c++) {
+      if ((c > 21 && c < 42 && r > 18 && r < 61) || c === 31 || r === 39) continue
+      const x = c * 12 + 6,
+        y = r * 12 + 6
+      ctx.fillStyle = '#97642a'
+      ctx.fillRect(x - 4, y - 4, 8, 8)
+      ctx.fillStyle = '#ffdf8c'
+      ctx.fillRect(x - 3, y - 2, 6, 4)
+      ctx.fillStyle = '#fff2ac'
+      ctx.fillRect(x - 2, y - 3, 4, 2)
+    }
 }
+const memoryBoard: Painter = (ctx, w, h) => {
+  ctx.fillStyle = '#114537'
+  ctx.fillRect(0, 0, w, h)
+  for (let i = 0; i < 9; i++) {
+    const base = ((i + 0.5) * w) / 9
+    for (let j = -8; j <= 8; j++) {
+      const x = base + j * 12
+      ctx.strokeStyle = j % 2 ? '#27604b' : '#0b362b'
+      ctx.lineWidth = 3
+      ctx.beginPath()
+      ctx.moveTo(x, h)
+      ctx.lineTo(x, h - 28 - Math.abs(j) * 4)
+      ctx.lineTo(x - j * 3, h - 70 - Math.abs(j) * 4)
+      ctx.lineTo(x - j * 3, 95)
+      ctx.lineTo(x, 65)
+      ctx.lineTo(x, 16)
+      ctx.stroke()
+      for (const y of [19, h - 49]) {
+        ctx.fillStyle = '#8a9668'
+        ctx.beginPath()
+        ctx.arc(x, y, 3, 0, 2 * Math.PI)
+        ctx.fill()
+        ctx.fillStyle = '#203128'
+        ctx.beginPath()
+        ctx.arc(x, y, 1.6, 0, 2 * Math.PI)
+        ctx.fill()
+      }
+    }
+    ctx.fillStyle = '#c0cdb9'
+    ctx.font = '15px monospace'
+    ctx.fillText('U' + (i + 1), base - 77, 52)
+    ctx.strokeStyle = '#b0c1ad'
+    ctx.lineWidth = 1.6
+    ctx.strokeRect(base - 93, 57, 186, h - 137)
+    for (let k = 0; k < 4; k++) {
+      const x = base - 79 + k * 50
+      ctx.fillStyle = '#dbc58f'
+      ctx.fillRect(x, h - 37, 23, 11)
+      ctx.fillStyle = '#32312f'
+      ctx.fillRect(x + 5, h - 37, 13, 11)
+    }
+  }
+}
+const label =
+  (title: string, subtitle: string, warning = false): Painter =>
+  (ctx, w, h) => {
+    const random = noise(123)
+    ctx.fillStyle = '#e6e8e9'
+    ctx.fillRect(0, 0, w, h)
+    ctx.fillStyle = '#20232a'
+    ctx.font = 'bold 51px Arial'
+    ctx.fillText(title, 28, 68)
+    ctx.fillRect(28, 89, w - 56, 5)
+    ctx.font = '30px monospace'
+    ctx.fillText(subtitle, 28, 142)
+    for (let i = 0; i < 115; i++) ctx.fillRect(28 + i * 4.1, 176, 1 + random() * 3, 71)
+    ctx.font = 'bold 22px monospace'
+    ctx.fillText('SERVER ATLAS    /    ' + title, 28, 285)
+    if (!warning) return
+    ctx.fillStyle = '#f7b927'
+    ctx.beginPath()
+    ctx.moveTo(w - 103, 125)
+    ctx.lineTo(w - 24, 272)
+    ctx.lineTo(w - 182, 272)
+    ctx.fill()
+    ctx.fillStyle = '#18191b'
+    ctx.font = 'bold 88px Arial'
+    ctx.fillText('!', w - 118, 253)
+  }
 
 function lettering(text: string) {
   return paint(512, 256, (ctx, w, h) => {
@@ -119,9 +186,31 @@ export function surfaces(brand: string, processor: string) {
     dark: standard(0.23, 0.45),
     satin: standard(0.41, 0.5),
     gold: standard(0.68, 0.28),
-    board: standard(0.27, 0.54, paint(1024, 1024, board)),
-    vent: standard(0.22, 0.58, paint(720, 108, grille)),
-    sticker: standard(0, 0.72, paint(400, 200, label)),
+    board: standard(0.27, 0.54, paint(2048, 2048, board)),
+    vent: standard(0.22, 0.58, paint(552, 126, grille)),
+    sticker: standard(0, 0.72, paint(720, 320, label('AC INPUT', 'POWER SUPPLY', true))),
+    dimm: standard(0.05, 0.62, paint(720, 320, label('DDR5', 'MEMORY MODULE'))),
+    ssd: standard(0.05, 0.62, paint(720, 320, label('NVMe SSD', 'PCI EXPRESS'))),
+    socket: standard(0.42, 0.45, paint(768, 960, socket)),
+    dramBoard: standard(0.17, 0.5, paint(2016, 512, memoryBoard)),
+    fan: ink('AIR FLOW'),
+    ram: new T.MeshBasicMaterial({
+      map: paint(256, 320, (ctx) => {
+        ctx.fillStyle = 'white'
+        ctx.font = 'bold 38px Arial'
+        ctx.fillText('DDR5', 30, 117)
+        ctx.font = '24px monospace'
+        ctx.fillText('SDRAM', 30, 151)
+        ctx.fillRect(30, 180, 147, 4)
+        ctx.fillRect(30, 196, 100, 4)
+        ctx.beginPath()
+        ctx.arc(25, 287, 9, 0, 2 * Math.PI)
+        ctx.fill()
+      }),
+      alphaTest: 0.35,
+    }),
+    pcie: ink('PCIe'),
+    sxm: ink('SXM'),
     brand: ink(brand === 'Dell' ? 'DELL' : brand),
     chip: ink(processor.startsWith('AMD') ? 'EPYC' : 'XEON'),
     drive: ink('NVMe'),
@@ -159,7 +248,6 @@ export function floor() {
   const surface = new T.ShaderMaterial({
     transparent: true,
     depthWrite: false,
-    uniforms: { shadow: { value: 1 } },
     vertexShader: `
       varying vec3 pos;
       void main() {
@@ -168,17 +256,11 @@ export function floor() {
       }`,
     fragmentShader: `
       varying vec3 pos;
-      uniform float shadow;
       void main() {
-        vec2 uv = pos.xz;
-        vec2 line = abs(fract(uv - 0.5) - 0.5) / fwidth(uv);
-        float grid = 1. - min(min(line.x, line.y) + 0.38, 1.);
-        float falloff = 1. - smoothstep(5., 21., length(uv));
-        vec2 d = max(abs(uv) - vec2(4.92,6.65), vec2(0.));
-        float contact = (0.64*exp(-length(d)*2.6) + 0.31*exp(-length(d)*0.47))*shadow;
-        float strength = .08*grid*falloff*mix(.18,1.,smoothstep(-8.,5.,uv.y));
-        vec3 color = mix(vec3(.57,.65,.71),vec3(.006,.009,.012), contact / max(contact + strength*(1.-contact),.0001));
-        gl_FragColor = vec4(pow(color,vec3(2.2)), contact + strength*(1.-contact));
+        vec2 d = max(abs(pos.xz - vec2(.1,-.12)) - vec2(4.88,6.6), vec2(0.));
+        float r = length(d);
+        float shadow = .44*exp(-r*3.7) + .26*exp(-r*1.18) + .16*exp(-r*.44);
+        gl_FragColor = vec4(.012,.021,.045,shadow);
       }`,
   })
   const mesh = new T.Mesh(new T.PlaneGeometry(64, 64), surface)

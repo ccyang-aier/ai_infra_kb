@@ -1,21 +1,20 @@
 import { createRoot } from 'react-dom/client'
 import { lazy, Suspense, useCallback, useEffect, useState } from 'react'
-import { Box, ChevronDown, CircleHelp, Columns3, List, Search, Waypoints } from 'lucide-react'
+import { ChevronDown, CircleHelp, List, Search } from 'lucide-react'
 import { machines, titleOf, typeOf, units, type Machine, type Part } from './catalog'
 import { Help, MachineMenu, SearchBox, SidePanel } from './Panels'
 import { Compare, Topology } from './Architecture'
 import type { ViewState } from './scene/viewer'
 import '@fontsource-variable/inter/index.css'
+import { WorkspacePicker } from './WorkspacePicker'
 import './style.css'
 
 const Workbench = lazy(() => import('./Workbench'))
-const tabs = [
-  ['结构探索', Box],
-  ['互连拓扑', Waypoints],
-  ['机型对比', Columns3],
-] as const
 const initial: ViewState = {
-  exploded: false,
+  separation: 0,
+  pan: false,
+  single: true,
+  view: 'overview',
   isolate: false,
   spinning: false,
   zoom: 100,
@@ -39,13 +38,16 @@ function App() {
     (selected: Part | null) => {
       const covered =
         selected &&
-        (selected === 'board' || selected === 'cable' || (machine.gpu && !['gpu', 'disk', 'fan'].includes(selected)))
+        (selected === 'board' ||
+          selected === 'cable' ||
+          (machine.gpu && !['gpu', 'disk', 'fan'].includes(selected)))
       setState((s) => ({
         ...s,
         selected,
         isolate: false,
+        view: covered || s.isolate ? 'overview' : s.view,
         zoom: s.isolate || covered ? 100 : s.zoom,
-        exploded: covered ? true : s.exploded,
+        separation: covered ? 100 : s.separation,
         spinning: false,
       }))
       if (selected) {
@@ -65,6 +67,7 @@ function App() {
     close()
   }
   function navigate(i: number) {
+    if (i === tab) return
     setTab(i)
     change({ spinning: false, isolate: false, selected: null, zoom: 100 })
     close()
@@ -75,6 +78,7 @@ function App() {
         e.preventDefault()
         setPopup('search')
       }
+      if (e.key === 'Escape' && document.querySelector(':popover-open')) return
       if (e.key === 'Escape' && !popup) {
         if (full) setFull(false)
         else if (state.isolate) change({ isolate: false, zoom: 100 })
@@ -94,14 +98,7 @@ function App() {
             <img alt="" src="./layers.svg" />
             Server Atlas
           </div>
-          <nav>
-            {tabs.map(([name, Icon], i) => (
-              <button key={name} onClick={() => navigate(i)} aria-current={tab === i ? 'page' : undefined}>
-                <Icon />
-                {name}
-              </button>
-            ))}
-          </nav>
+          <WorkspacePicker current={tab} navigate={navigate} />
           <div className="utilities">
             <button className="search" aria-label="搜索组件" onClick={() => setPopup('search')}>
               <Search />
@@ -118,7 +115,7 @@ function App() {
         <Compare choose={choose} />
       ) : (
         <div className="workspace">
-          <main className={'main' + (tab === 1 ? ' map' : '')}>
+          <main className={'main' + (tab === 1 ? ' map' : state.zoom > 115 || state.pan ? ' magnified' : '')}>
             <div className={'machine' + (titleOf(machine).length > 21 ? ' long' : '')}>
               <h1>
                 <button onClick={() => setPopup('machines')} aria-expanded={popup === 'machines'}>
@@ -128,8 +125,9 @@ function App() {
               </h1>
               <div className="subhead">
                 {typeOf(machine)}
-                <span>/</span>
-                {units(machine)} 机架式<span>/</span>
+                <span />
+                {units(machine)} 机架式
+                <span />
                 {machine.gpu ? '8 × NVIDIA ' + machine.gpu : '双路 ' + machine.cpu}
               </div>
             </div>
@@ -165,7 +163,14 @@ function App() {
               isolate={state.isolate}
               focus={() => {
                 setTab(0)
-                change({ isolate: !state.isolate, zoom: 100, spinning: false })
+                change({
+                  isolate: !state.isolate,
+                  single: true,
+                  pan: false,
+                  view: 'overview',
+                  zoom: 100,
+                  spinning: false,
+                })
               }}
               topology={() => {
                 setTab(1)
@@ -199,4 +204,6 @@ function App() {
     </div>
   )
 }
-createRoot(document.getElementById('root')!).render(<App />)
+const root = createRoot(document.getElementById('root')!)
+root.render(<App />)
+if (import.meta.hot) import.meta.hot.dispose(() => root.unmount())

@@ -14,21 +14,75 @@ export type Layer = {
   offset: T.Vector3
   materials: T.Material[]
   anchor: T.Vector3
+  sampleBounds: T.Box3 | null
+  showSample: (single: boolean) => void
 }
 export const X: Point = [Math.PI / 2, 0, 0]
 export const Z: Point = [0, 0, Math.PI / 2]
 export const TOP: Point = [-Math.PI / 2, 0, 0]
 const zero: Point = [0, 0, 0]
 
+// One open, chamfered hex cell. Its six neighbours share the outside perimeter.
+function ventCell() {
+  const vertices: number[] = []
+  const point = (i: number, r: number, z: number) => [
+    Math.sin((i * Math.PI) / 3) * r,
+    Math.cos((i * Math.PI) / 3) * r,
+    z,
+  ]
+  for (let i = 0; i < 6; i++) {
+    for (const [outer, inner, front, rear] of [
+      [1, 0.84, 0, 0],
+      [0.84, 0.78, 0, -0.08],
+      [0.78, 0.78, -0.08, -0.52],
+    ]) {
+      const a = point(i, outer, front),
+        b = point(i + 1, outer, front)
+      const c = point(i + 1, inner, rear),
+        d = point(i, inner, rear)
+      vertices.push(...a, ...d, ...c, ...a, ...c, ...b)
+    }
+  }
+  const result = new T.BufferGeometry()
+  result.setAttribute('position', new T.Float32BufferAttribute(vertices, 3))
+  result.computeVertexNormals()
+  return result
+}
+
+function spring() {
+  const turns = Array.from({ length: 97 }, (_, i) => {
+    const t = i / 96,
+      a = t * 12 * Math.PI
+    return new T.Vector3(0.065 * Math.cos(a), t * 0.39, 0.065 * Math.sin(a))
+  })
+  return new T.TubeGeometry(new T.CatmullRomCurve3(turns), 96, 0.013, 7)
+}
+
 // Use one instanced draw per shape and finish in each independently movable layer.
 export function assembly(brand: string, processor: string) {
   const palette = surfaces(brand, processor)
+  const blade = new T.Shape()
+  blade.moveTo(0.115, -0.045)
+  blade.bezierCurveTo(0.215, -0.082, 0.345, -0.035, 0.414, 0.084)
+  blade.quadraticCurveTo(0.403, 0.155, 0.336, 0.232)
+  blade.quadraticCurveTo(0.283, 0.084, 0.115, 0.042)
+  blade.closePath()
   const primitives = {
+    cell: ventCell(),
+    spring: spring(),
+    nut: new T.CylinderGeometry(1, 1, 1, 6),
+    blade: new T.ExtrudeGeometry(blade, {
+      depth: 0.016,
+      curveSegments: 8,
+      bevelSegments: 2,
+      bevelSize: 0.004,
+      bevelThickness: 0.004,
+    }),
     box: new T.BoxGeometry(),
-    bevel: new RoundedBoxGeometry(1, 1, 1, 1, 0.065),
-    cyl: new T.CylinderGeometry(1, 1, 1, 16),
+    bevel: new RoundedBoxGeometry(1, 1, 1, 2, 0.058),
+    cyl: new T.CylinderGeometry(1, 1, 1, 32),
     face: new T.PlaneGeometry(),
-    hoop: new T.TorusGeometry(1, 0.025, 5, 40),
+    hoop: new T.TorusGeometry(1, 0.025, 8, 64),
   }
   const batches = new Map<string, Batch>()
   const layers: Layer[] = []
@@ -92,7 +146,7 @@ export function assembly(brand: string, processor: string) {
   }
   function wire(color: string, radius: number, points: Point[]) {
     const path = new T.CatmullRomCurve3(points.map((p) => new T.Vector3(...p)))
-    const geometry = new T.TubeGeometry(path, points.length * 5, radius, 7)
+    const geometry = new T.TubeGeometry(path, points.length * 7, radius, 10)
     fixtures.add(geometry)
     add(geometry, 'dark', color, zero, [1, 1, 1])
   }
@@ -103,13 +157,29 @@ export function assembly(brand: string, processor: string) {
     box('#383a3f', x, y + 0.026, z, size * 0.3, 0.007, size * 1.5)
   }
 
+  // Repeated modules are appended in order. The first module is a prefix of
+  // every draw batch, so a close-up can reuse its buffers and picking geometry.
+  const first = new Map<Batch, number>()
+  function finishModule() {
+    if (first.size) return
+    for (const batch of batches.values()) first.set(batch, batch.items.length)
+  }
+
   function layer(id: Piece, offset: Point, anchor: Point) {
     const group = new T.Group()
     const part = id === 'case' ? null : id === 'sink' ? 'cpu' : id === 'gpuSink' ? 'gpu' : id
     const materials: T.Material[] = []
-    for (const { geometry, finish, items } of batches.values()) {
+    const sampleBounds = first.size ? new T.Box3() : null
+    const ranges: { mesh: T.InstancedMesh; count: number; sample: number }[] = []
+    const tmp = new T.Box3()
+    for (const batch of batches.values()) {
+      const { geometry, finish, items } = batch
       const material = palette[finish].clone()
-      if (material instanceof T.MeshStandardMaterial && !material.map) {
+      if (
+        material instanceof T.MeshStandardMaterial &&
+        !material.map &&
+        (geometry === primitives.box || geometry === primitives.bevel)
+      ) {
         material.onBeforeCompile = (shader) => {
           shader.vertexShader =
             'varying vec3 vPart; varying vec3 vLocal;\n' +
@@ -130,27 +200,46 @@ export function assembly(brand: string, processor: string) {
             float falloff = .91+.17*sin(p.z*.91+p.x*.47+p.y*1.62);
             float reflection = .94+.15*sin(.92*p.z+p.y*2.+.8) + .22*cos(p.z*1.25+.5*p.x);
             float finish = smoothstep(.2,.66,metalness);
-            outgoingLight *= mix(falloff, reflection, finish) * (.92+.16*brushed);
+            outgoingLight *= mix(falloff, reflection, finish) * (.985+.03*brushed);
             vec3 d = smoothstep(vec3(.47),vec3(.498),abs(vLocal));
             float corner = clamp(d.x+d.y+d.z-1.,0.,1.);
-            outgoingLight += corner*.022*finish*(1.-step(.501,max(abs(vLocal.x),abs(vLocal.z))));
+            outgoingLight += corner*.034*finish*(1.-step(.501,max(abs(vLocal.x),abs(vLocal.z))));
             #include <opaque_fragment>`,
             )
         }
       }
       materials.push(material)
       const mesh = new T.InstancedMesh(geometry, material, items.length)
+      const sample = first.get(batch) ?? 0
+      if (sample) {
+        if (!geometry.boundingBox) geometry.computeBoundingBox()
+        ranges.push({ mesh, count: items.length, sample })
+      } else if (sampleBounds) ranges.push({ mesh, count: items.length, sample: 0 })
       items.forEach(({ matrix, color }, i) => {
+        if (i < sample) sampleBounds!.union(tmp.copy(geometry.boundingBox!).applyMatrix4(matrix))
         mesh.setMatrixAt(i, matrix)
         mesh.setColorAt(i, color)
       })
       mesh.userData.part = part
-      mesh.castShadow = finish !== 'lit' && geometry !== primitives.face
+      mesh.castShadow = finish !== 'lit' && geometry !== primitives.face && geometry !== primitives.cell
       mesh.receiveShadow = finish !== 'lit'
       group.add(mesh)
     }
     batches.clear()
-    layers.push({ id, part, group, materials, offset: new T.Vector3(...offset), anchor: new T.Vector3(...anchor) })
+    first.clear()
+    const showSample = (single: boolean) => {
+      for (const { mesh, count, sample } of ranges) mesh.count = single ? sample : count
+    }
+    layers.push({
+      id,
+      part,
+      group,
+      materials,
+      sampleBounds,
+      showSample,
+      offset: new T.Vector3(...offset),
+      anchor: new T.Vector3(...anchor),
+    })
   }
   function dispose() {
     for (const layer of layers) {
@@ -163,5 +252,5 @@ export function assembly(brand: string, processor: string) {
       mat.dispose()
     }
   }
-  return { add, box, cyl, face, wire, screw, layer, layers, dispose }
+  return { add, box, cyl, face, wire, screw, layer, layers, finishModule, dispose }
 }
