@@ -7,7 +7,7 @@
 建议使用 Node.js 24 和支持 WebGL 2 的浏览器。在仓库根目录执行以下命令。
 
 ```powershell
-cd server-atlas
+cd sites/server-atlas
 npm ci
 npm run dev -- --host 127.0.0.1
 ```
